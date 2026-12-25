@@ -229,7 +229,16 @@ public class MainActivity extends AppCompatActivity {
         for (MidiDeviceInfo info : midiManager.getDevices()) {
             midiManager.openDevice(info, this::bindMidiDevice, mainHandler);
         }
-        midiManager.registerDeviceCallback(MidiManager.TRANSPORT_MIDI_BYTE_STREAM, mainHandler,
+        midiManager.registerDeviceCallback(
+        MidiManager.TRANSPORT_MIDI_BYTE_STREAM,
+        cmd -> mainHandler.post(cmd),
+        new MidiManager.DeviceCallback() {
+            @Override
+            public void onDeviceAdded(MidiDeviceInfo device) {
+                midiManager.openDevice(device, MainActivity.this::bindMidiDevice, mainHandler);
+                notifyWebStatus("usb_connected", "USB MIDI 已連線");
+            }
+        });
                 new MidiManager.DeviceCallback() {
                     @Override
                     public void onDeviceAdded(MidiDeviceInfo device) {
