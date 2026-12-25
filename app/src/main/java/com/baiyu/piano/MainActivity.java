@@ -239,13 +239,7 @@ public class MainActivity extends AppCompatActivity {
                 notifyWebStatus("usb_connected", "USB MIDI 已連線");
             }
         });
-                new MidiManager.DeviceCallback() {
-                    @Override
-                    public void onDeviceAdded(MidiDeviceInfo device) {
-                        midiManager.openDevice(device, MainActivity.this::bindMidiDevice, mainHandler);
-                        notifyWebStatus("usb_connected", "USB MIDI 已連線");
-                    }
-                });
+
     }
 
     private void bindMidiDevice(MidiDevice device) {
