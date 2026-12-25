@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Champagne gold outer ring -->
+    <path
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="2.5"
+        android:fillColor="#00000000"
+        android:pathData="M54,18 A36,36 0 1,1 53.9,18 Z" />
+    <!-- Stylized piano keys / staff bars -->
+    <path
+        android:fillColor="#F3D576"
+        android:pathData="M34,68 L42,68 L42,80 L34,80 Z M46,62 L54,62 L54,80 L46,80 Z M58,56 L66,56 L66,80 L58,80 Z M70,66 L74,66 L74,80 L70,80 Z" />
+    <!-- Grand wing arc + treble crest -->
+    <path
+        android:strokeColor="#F3D576"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M36,54 C36,34 56,25 69,34 C78,40 76,53 64,56 C52,59 44,50 51,41" />
+    <circle
+        android:cx="54"
+        android:cy="44"
+        android:r="3.2"
+        android:fillColor="#38BDF8" />
+</vector>

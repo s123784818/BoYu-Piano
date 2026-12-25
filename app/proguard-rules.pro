@@ -1,0 +1,2 @@
+-keep class com.baiyu.piano.MainActivity$Bridge { *; }
+-keepattributes *JavascriptInterface*

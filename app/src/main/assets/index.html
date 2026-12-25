@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>柏羽鋼琴 BY Piano — 旗艦級練琴、拍譜轉 PDF/MIDI 與 AI 扒譜工作站</title>
+  <style>
+    :root {
+      --bg-void: #07090e;
+      --bg-base: #0c0f17;
+      --bg-elevated: #121724;
+      --bg-card: #161c2c;
+      --bg-hover: #1d253a;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-gold: rgba(212, 175, 55, 0.38);
+      --gold: #d4af37;
+      --gold-light: #f3d576;
+      --rh: #38bdf8;
+      --lh: #fb923c;
+      --ok: #34d399;
+      --err: #f87171;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: radial-gradient(circle at 12% 0%, #141b2d 0%, var(--bg-void) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 60;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 11px 20px;
+      background: rgba(12, 15, 23, 0.9);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-svg { width: 40px; height: 40px; flex-shrink: 0; filter: drop-shadow(0 0 10px rgba(212,175,55,.28)); }
+    .tabs { display: flex; gap: 4px; background: var(--bg-base); padding: 4px; border-radius: 10px; border: 1px solid var(--border-subtle); flex-wrap: wrap; }
+    .tab {
+      border: none; background: transparent; color: var(--muted);
+      padding: 7px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { background: var(--bg-card); color: var(--gold-light); box-shadow: inset 0 0 0 1px var(--border-gold); }
+    .btn {
+      border: 1px solid var(--border-subtle); background: var(--bg-card); color: var(--text);
+      padding: 7px 11px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn:hover { background: var(--bg-hover); }
+    .btn-gold { background: linear-gradient(135deg, var(--gold), #b58e22); color: #07090e; border: none; font-weight: 700; }
+    .btn-ok { border-color: rgba(52,211,153,.45); background: rgba(52,211,153,.12); color: var(--ok); }
+    .view { display: none; flex: 1; padding: 16px 20px 36px; max-width: 1600px; width: 100%; margin: 0 auto; flex-direction: column; gap: 14px; }
+    .view.active { display: flex; }
+    .panel { background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px 16px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
+    .grid-stage { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .grid-stage.with-pdf { grid-template-columns: 1.4fr 1fr; }
+    @media (max-width: 1020px) { .grid-2, .grid-stage.with-pdf { grid-template-columns: 1fr; } }
+    .telemetry { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .stat { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 14px; }
+    .stat .k { font-size: 11px; color: var(--muted); }
+    .stat .v { font-size: 18px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .pill { padding: 5px 10px; border-radius: 7px; background: var(--bg-base); border: 1px solid var(--border-subtle); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .pill.active { background: rgba(212,175,55,.16); border-color: var(--gold); color: var(--gold-light); }
+    .note-tag { padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; }
+    .note-tag.rh { background: rgba(56,189,248,.18); color: var(--rh); border: 1px solid rgba(56,189,248,.4); }
+    .note-tag.lh { background: rgba(251,146,60,.18); color: var(--lh); border: 1px solid rgba(251,146,60,.4); }
+    .score-wrap { overflow-x: auto; background: #090c13; border-radius: 10px; padding: 10px; border: 1px solid var(--border-subtle); }
+    .piano { display: flex; position: relative; height: 114px; background: #05070b; padding: 4px; border-radius: 8px; user-select: none; }
+    .wk { flex: 1; background: #f8fafc; border: 1px solid #94a3b8; border-radius: 0 0 5px 5px; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; font-size: 10px; color: #334155; font-weight: 700; }
+    .wk.rh { background: #38bdf8; color: #082f49; }
+    .wk.lh { background: #fb923c; color: #431407; }
+    .wk.hit { background: var(--ok) !important; }
+    .wk.err { background: var(--err) !important; }
+    .bk { position: absolute; top: 4px; height: 68px; background: #0f172a; border: 1px solid #000; border-radius: 0 0 4px 4px; z-index: 2; cursor: pointer; }
+    .bk.rh { background: #0284c7; }
+    .bk.lh { background: #ea580c; }
+    .bk.hit { background: var(--ok) !important; }
+    .photo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+    .photo-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+    .photo-card img { width: 100%; height: 130px; object-fit: cover; border-radius: 6px; }
+    .dropzone { border: 2px dashed var(--border-gold); border-radius: 10px; padding: 18px; text-align: center; cursor: pointer; background: rgba(212,175,55,.05); }
+    .pdf-frame { width: 100%; height: 420px; border: none; border-radius: 8px; background: #111; filter: invert(.9) hue-rotate(180deg); }
+    .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
+    .lib-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border-subtle); text-align: left; }
+    select, input[type="text"], input[type="range"] { background: var(--bg-base); color: var(--text); border: 1px solid var(--border-subtle); border-radius: 7px; padding: 6px 9px; font-size: 12px; accent-color: var(--gold); }
+    .toast { position: fixed; bottom: 18px; right: 18px; background: #161d2f; border: 1px solid var(--border-gold); color: var(--gold-light); padding: 9px 14px; border-radius: 9px; font-size: 12.5px; opacity: 0; transition: .2s; pointer-events: none; z-index: 999; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="3" y="3" width="58" height="58" rx="15" fill="#0c101a" stroke="#d4af37" stroke-width="2.2"/>
+        <path d="M16 42V53H22V42H25V53H31V42H34V53H40V42H43V53H48V42" fill="#f3d576" opacity="0.9"/>
+        <path d="M21 34C21 21 34 14 43 20C49 24 48 33 39 35C31 37 26 31 31 25" fill="none" stroke="#f3d576" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="34" cy="27" r="2.4" fill="#38bdf8"/>
+      </svg>
+      <div>
+        <div style="font-size:15px;font-weight:800;color:var(--gold-light);">柏羽鋼琴 <span style="font-size:10px;background:var(--gold);color:#07090e;padding:1px 6px;border-radius:999px;">BY PRO</span></div>
+        <div id="midiStatusBanner" style="font-size:11px;color:var(--muted);">USB / 藍牙 MIDI / 麥克風聽音就緒</div>
+      </div>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab active" data-v="practice">🎹 跟彈工作站</button>
+      <button class="tab" data-v="scan">📷 拍譜轉 PDF/MIDI</button>
+      <button class="tab" data-v="transkun">🎙️ TranskunGUI</button>
+      <button class="tab" data-v="library">🏛️ 古典曲庫榜單</button>
+      <button class="tab" data-v="bench">📊 功能對標</button>
+    </nav>
+
+    <div class="row">
+      <label class="btn btn-gold">📂 匯入 .MID<input type="file" id="midiFileInput" accept=".mid,.midi" hidden /></label>
+      <button class="btn" id="btnBleMidi">📶 藍牙 MIDI</button>
+      <button class="btn" id="btnMicPitch">🎤 麥克風聽音: 關</button>
+      <button class="btn" id="btnPdfToggle">📄 PDF 對照</button>
+    </div>
+  </header>
+
+  <!-- 1. 跟彈工作站 -->
+  <section id="view-practice" class="view active">
+    <div class="panel row" style="justify-content:space-between;">
+      <div class="row">
+        <select id="songSelect">
+          <option value="c_scale">C 大調雙手音階與和弦</option>
+          <option value="ode">貝多芬《歡樂頌》</option>
+          <option value="elise">貝多芬《給愛麗絲》</option>
+          <option value="chopin_p16">蕭邦《第 16 號前奏曲》</option>
+          <option value="campanella">李斯特《鐘》</option>
+          <option value="moonlight_3">貝多芬《月光第三樂章》</option>
+          <option value="rach_2">拉赫曼尼諾夫《第二鋼琴協奏曲》</option>
+          <option value="debussy_feux">德布西《煙火》</option>
+        </select>
+        <select id="handMode">
+          <option value="both">雙手跟彈</option>
+          <option value="rh">只練右手（自動伴奏左手）</option>
+          <option value="lh">只練左手（自動伴奏右手）</option>
+        </select>
+        <select id="transposeSel">
+          <option value="0">原調 (0)</option>
+          <option value="1">+1 半音</option>
+          <option value="2">+2 全音</option>
+          <option value="-1">-1 半音</option>
+          <option value="-2">-2 全音</option>
+          <option value="-3">-3 小三度</option>
+        </select>
+        <button class="pill" id="btnAbLoop">🔁 A-B: 關</button>
+        <button class="pill active" id="togSound">🔊 音源</button>
+        <button class="pill active" id="togWaterfall">🌊 音瀑</button>
+      </div>
+      <div class="row">
+        <button class="btn btn-gold" id="btnDemo">▶ 示範</button>
+        <button class="btn" id="btnReset">↺ 重置</button>
+        <span style="font-size:12px;color:var(--muted);">BPM <input type="range" id="bpmRange" min="40" max="180" value="92" /> <span id="bpmText">92</span></span>
+      </div>
+    </div>
+
+    <div class="telemetry">
+      <div class="stat"><div class="k">曲目與和弦偵測</div><div class="v" id="chordText" style="font-size:14px;color:var(--gold-light);">C Major</div></div>
+      <div class="stat"><div class="k">目標落鍵</div><div class="row" id="targetBadges" style="margin-top:4px;"></div></div>
+      <div class="stat"><div class="k">進度</div><div class="v" id="progText">1 / 12</div></div>
+      <div class="stat"><div class="k">準確率 / 連對 / 失誤</div><div class="v" id="statsText" style="font-size:15px;color:var(--ok);">100% · 0 · 0</div></div>
+      <div class="stat"><div class="k">即時偵測頻率 / 音高</div><div class="v" id="pitchText" style="font-size:14px;color:var(--rh);">-- Hz</div></div>
+    </div>
+
+    <div class="grid-stage" id="stageGrid">
+      <div class="panel" style="padding:0;overflow:hidden;">
+        <div class="score-wrap" id="scoreWrap">
+          <canvas id="scoreCanvas" width="1100" height="230"></canvas>
+        </div>
+        <div id="waterfallWrap" style="background:#06080d;border-top:1px solid var(--border-subtle);padding:6px 10px 0;">
+          <canvas id="waterfallCanvas" width="1100" height="115"></canvas>
+        </div>
+        <div style="padding:12px 14px;background:#090c13;">
+          <div id="piano" class="piano"></div>
+        </div>
+      </div>
+
+      <aside class="panel" id="pdfAside" style="display:none;">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <strong style="font-size:13px;">📑 原版 PDF 護眼對照</strong>
+          <label class="btn">載入 PDF<input type="file" id="pdfInput" accept="application/pdf" hidden /></label>
+        </div>
+        <iframe id="pdfFrame" class="pdf-frame" title="PDF 對照"></iframe>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 2. 拍譜轉 PDF / MIDI -->
+  <section id="view-scan" class="view">
+    <div class="grid-2">
+      <div class="panel">
+        <h2 style="font-size:15px;color:var(--gold-light);margin-bottom:8px;">鏡頭拍譜與多頁 PDF 排版</h2>
+        <div class="row">
+          <label class="btn btn-gold">📸 後鏡頭拍譜<input type="file" id="camInput" accept="image/*" capture="environment" multiple hidden /></label>
+          <label class="btn">🖼️ 相簿多頁<input type="file" id="albumInput" accept="image/*" multiple hidden /></label>
+          <select id="scanFilter">
+            <option value="contrast">高對比護眼</option>
+            <option value="bw">黑白掃描</option>
+            <option value="raw">原圖直出</option>
+          </select>
+          <button class="btn" id="btnExportPdf">📄 匯出並載入 PDF</button>
+          <button class="btn" id="btnDemoMidi">🎼 產生測試 .MID</button>
+        </div>
+        <div id="photoList" class="photo-list"></div>
+      </div>
+      <div class="panel" style="display:flex;flex-direction:column;gap:10px;">
+        <h2 style="font-size:15px;color:var(--gold-light);">OMR 轉出 MIDI 回灌</h2>
+        <label class="dropzone" id="omrDrop">
+          <div style="font-weight:700;">拖曳或點選 OMR 輸出的 .MID</div>
+          <div style="font-size:12px;color:var(--muted);">自動拆左右手並跳轉至跟彈工作站</div>
+          <input type="file" id="omrMidiInput" accept=".mid,.midi" hidden />
+        </label>
+        <div class="row">
+          <a class="btn" href="https://github.com/Audiveris/audiveris" target="_blank" rel="noopener">Audiveris ↗</a>
+          <a class="btn" href="https://www.playscore.co/" target="_blank" rel="noopener">PlayScore 2 ↗</a>
+          <a class="btn" href="https://imslp.org/" target="_blank" rel="noopener">IMSLP ↗</a>
+        </div>
+        <iframe id="scanPdfFrame" class="pdf-frame" title="匯出 PDF 預覽"></iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. TranskunGUI -->
+  <section id="view-transkun" class="view">
+    <div class="panel" style="padding:0;overflow:hidden;min-height:640px;">
+      <iframe src="https://dyp01-transkungui.hf.space" style="width:100%;height:640px;border:none;" allow="microphone" title="TranskunGUI"></iframe>
+    </div>
+  </section>
+
+  <!-- 4. 古典曲庫榜單 -->
+  <section id="view-library" class="view">
+    <div class="panel row" style="justify-content:space-between;">
+      <div class="row">
+        <button class="pill active" data-rank="all">🏆 綜合熱度榜</button>
+        <button class="pill" data-rank="virtuoso">🔥 炫技難度榜</button>
+        <button class="pill" data-rank="imslp_top">📜 IMSLP 百大</button>
+      </div>
+      <div class="row">
+        <input type="text" id="libSearch" placeholder="搜尋作曲家 / 曲名..." />
+        <a class="btn" href="https://www.kunstderfuge.com/" target="_blank" rel="noopener">Kunstderfuge MIDI ↗</a>
+        <a class="btn" href="https://bitmidi.com/" target="_blank" rel="noopener">BitMidi ↗</a>
+      </div>
+    </div>
+    <div id="libGrid" class="lib-grid"></div>
+  </section>
+
+  <!-- 5. 功能對標 -->
+  <section id="view-bench" class="view">
+    <div class="panel">
+      <h2 style="font-size:15px;color:var(--gold-light);margin-bottom:10px;">同性質練琴軟體功能對標矩陣</h2>
+      <table>
+        <thead><tr><th>功能維度</th><th>柏羽鋼琴 (本 APK)</th><th>Piano Marvel</th><th>Synthesia</th><th>Soundslice</th><th>Tomplay</th></tr></thead>
+        <tbody>
+          <tr><td>原生 USB + 藍牙 MIDI 驗錯光標</td><td>✔ 雙支援</td><td>✔</td><td>△ 需買斷</td><td>△</td><td>✘</td></tr>
+          <tr><td>麥克風即時聽音跟彈</td><td>✔ 內建自相關</td><td>✘</td><td>✘</td><td>✘</td><td>✘</td></tr>
+          <tr><td>鏡頭拍譜轉 PDF + OMR 回灌</td><td>✔ 內建</td><td>✘</td><td>✘</td><td>△</td><td>✘</td></tr>
+          <tr><td>TranskunGUI 音訊扒譜嵌入</td><td>✔ 內建</td><td>✘</td><td>✘</td><td>✘</td><td>✘</td></tr>
+          <tr><td>古典榜單與移調 / A-B 循環</td><td>✔ 內建</td><td>✔</td><td>△</td><td>✔</td><td>✔</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+    const SONGS = {
+      c_scale: { title:"C 大調雙手音階與和弦", bpm:92, steps:[
+        {rh:[60],lh:[48]},{rh:[62],lh:[50]},{rh:[64],lh:[52]},{rh:[65],lh:[53]},
+        {rh:[67],lh:[55]},{rh:[69],lh:[57]},{rh:[71],lh:[59]},{rh:[72],lh:[60]},
+        {rh:[60,64,67],lh:[48,55]},{rh:[60,65,69],lh:[48,53]},{rh:[59,62,67],lh:[47,55]},{rh:[60,64,67,72],lh:[48,52,55]}
+      ]},
+      ode: { title:"貝多芬《歡樂頌》", bpm:96, steps:[
+        {rh:[64],lh:[48,55]},{rh:[64],lh:[55]},{rh:[65],lh:[48,55]},{rh:[67],lh:[55]},
+        {rh:[67],lh:[43,55]},{rh:[65],lh:[55]},{rh:[64],lh:[48,55]},{rh:[62],lh:[43,50]},
+        {rh:[60],lh:[48,52]},{rh:[62],lh:[43,55]},{rh:[64],lh:[48,55]},{rh:[62],lh:[43,50,55]}
+      ]},
+      elise: { title:"貝多芬《給愛麗絲》", bpm:104, steps:[
+        {rh:[76],lh:[]},{rh:[75],lh:[]},{rh:[76],lh:[]},{rh:[75],lh:[]},{rh:[76],lh:[]},{rh:[71],lh:[]},{rh:[74],lh:[]},{rh:[72],lh:[]},
+        {rh:[69],lh:[45,52,57]},{rh:[60],lh:[52]},{rh:[64],lh:[57]},{rh:[71],lh:[40,52,56]},{rh:[64],lh:[56]},{rh:[72],lh:[45,52,57]}
+      ]},
+      chopin_p16: { title:"蕭邦《第 16 號前奏曲》", bpm:120, steps:[
+        {rh:[65,70,77],lh:[34,46]},{rh:[78],lh:[41,49]},{rh:[77],lh:[46,53]},{rh:[73],lh:[34,46]},{rh:[70],lh:[39,51]},{rh:[82],lh:[51,58]}
+      ]},
+      campanella: { title:"李斯特《鐘》", bpm:112, steps:[
+        {rh:[75],lh:[44,56]},{rh:[87],lh:[]},{rh:[75],lh:[51,56]},{rh:[85],lh:[]},{rh:[75],lh:[39,51]},{rh:[82],lh:[]},{rh:[80],lh:[44,56]}
+      ]},
+      moonlight_3: { title:"貝多芬《月光第三樂章》", bpm:128, steps:[
+        {rh:[61],lh:[37,49]},{rh:[64],lh:[49]},{rh:[68],lh:[49]},{rh:[73],lh:[49]},{rh:[76],lh:[37,49]},{rh:[80],lh:[49]},{rh:[73,76,80,85],lh:[37,44,49]}
+      ]},
+      rach_2: { title:"拉赫曼尼諾夫《第二鋼琴協奏曲》", bpm:78, steps:[
+        {rh:[60,67,72],lh:[29,41]},{rh:[60,68,72],lh:[29,41]},{rh:[67,72,75],lh:[36,43,48]},{rh:[68,72,77],lh:[32,44,48]}
+      ]},
+      debussy_feux: { title:"德布西《煙火》", bpm:116, steps:[
+        {rh:[77,81],lh:[65,69]},{rh:[78,82],lh:[66,70]},{rh:[80,84],lh:[68,72]},{rh:[73,78,82],lh:[49,56,61]}
+      ]}
+    };
+
+    const CATALOG = [
+      { id:"campanella", rank:1, title:"La Campanella (鐘)", composer:"李斯特", era:"浪漫派", diff:"Lv.10", tags:["all","virtuoso","imslp_top"], url:"https://imslp.org/wiki/Grandes_%C3%A9tudes_de_Paganini,_S.141_(Liszt,_Franz)" },
+      { id:"moonlight_3", rank:2, title:"月光奏鳴曲 第三樂章", composer:"貝多芬", era:"古典派", diff:"Lv.8", tags:["all","virtuoso","imslp_top"], url:"https://imslp.org/wiki/Piano_Sonata_No.14,_Op.27_No.2_(Beethoven,_Ludwig_van)" },
+      { id:"chopin_p16", rank:3, title:"第 16 號前奏曲 Op.28", composer:"蕭邦", era:"浪漫派", diff:"Lv.9", tags:["all","virtuoso"], url:"https://imslp.org/wiki/Preludes,_Op.28_(Chopin,_Fr%C3%A9d%C3%A9ric)" },
+      { id:"rach_2", rank:4, title:"第二鋼琴協奏曲 Op.18", composer:"拉赫曼尼諾夫", era:"浪漫派", diff:"Lv.10", tags:["all","virtuoso","imslp_top"], url:"https://imslp.org/wiki/Piano_Concerto_No.2,_Op.18_(Rachmaninoff,_Sergei)" },
+      { id:"debussy_feux", rank:5, title:"前奏曲第二冊：煙火", composer:"德布西", era:"印象派", diff:"Lv.9", tags:["all","virtuoso"], url:"https://imslp.org/wiki/Pr%C3%A9ludes_(Livre_2)_(Debussy,_Claude)" },
+      { id:"elise", rank:6, title:"給愛麗絲 WoO 59", composer:"貝多芬", era:"古典派", diff:"Lv.4", tags:["all","imslp_top"], url:"https://imslp.org/wiki/F%C3%BCr_Elise,_WoO_59_(Beethoven,_Ludwig_van)" },
+      { id:"ode", rank:7, title:"歡樂頌 Op.125", composer:"貝多芬", era:"古典派", diff:"Lv.2", tags:["all","imslp_top"], url:"https://imslp.org/wiki/Symphony_No.9,_Op.125_(Beethoven,_Ludwig_van)" }
+    ];
+
+    const state = {
+      title: SONGS.c_scale.title,
+      steps: JSON.parse(JSON.stringify(SONGS.c_scale.steps)),
+      idx: 0, hand:"both", transpose:0, bpm:92,
+      abStart:null, abEnd:null,
+      sound:true, waterfall:true,
+      hits:0, streak:0, errors:0,
+      satisfied:new Set(), activeKeys:new Set(), errKeys:new Set(),
+      demoTimer:null, photos:[],
+      micActive:false, micCtx:null, micRaf:null, lastMicMidi:null
+    };
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.classList.add("show");
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    let audioCtx = null;
+    function playTone(midi, dur=0.45) {
+      if (!state.sound) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), now);
+      g.gain.setValueAtTime(0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur + 0.04);
+    }
+
+    function targets() {
+      const s = state.steps[state.idx] || {rh:[],lh:[]};
+      const t = state.transpose;
+      const rh = state.hand !== "lh" ? s.rh.map(m => m + t) : [];
+      const lh = state.hand !== "rh" ? s.lh.map(m => m + t) : [];
+      return { rh, lh, all:[...new Set([...rh, ...lh])] };
+    }
+
+    function detectChord(notes) {
+      if (!notes.length) return "伴奏/休止";
+      const pcs = [...new Set(notes.map(m => ((m%12)+12)%12))].sort((a,b)=>a-b);
+      if (pcs.length === 1) return NOTE_NAMES[pcs[0]] + " 單音";
+      for (const r of pcs) {
+        const rel = pcs.map(p => (p - r + 12) % 12);
+        if (rel.includes(4) && rel.includes(7) && rel.includes(10)) return NOTE_NAMES[r] + "7";
+        if (rel.includes(4) && rel.includes(7)) return NOTE_NAMES[r] + " Major";
+        if (rel.includes(3) && rel.includes(7)) return NOTE_NAMES[r] + " Minor";
+      }
+      return pcs.map(p => NOTE_NAMES[p]).join("-");
+    }
+
+    function advanceStep() {
+      if (state.abStart !== null && state.abEnd !== null && state.idx >= state.abEnd) state.idx = state.abStart;
+      else state.idx = (state.idx + 1) % state.steps.length;
+      state.satisfied.clear();
+      renderAll();
+    }
+
+    function handleNoteEvent(midi, isOn=true) {
+      if (!isOn) { state.activeKeys.delete(midi); renderPiano(); return; }
+      playTone(midi);
+      state.activeKeys.add(midi);
+      const t = targets();
+      if (t.all.includes(midi)) {
+        if (!state.satisfied.has(midi)) { state.satisfied.add(midi); state.hits++; state.streak++; }
+        if (t.all.every(n => state.satisfied.has(n))) {
+          const s = state.steps[state.idx];
+          if (state.hand === "rh") s.lh.forEach(m => playTone(m + state.transpose));
+          if (state.hand === "lh") s.rh.forEach(m => playTone(m + state.transpose));
+          setTimeout(advanceStep, 110);
+        }
+      } else {
+        state.errors++; state.streak = 0; state.errKeys.add(midi);
+        setTimeout(() => { state.errKeys.delete(midi); renderPiano(); }, 260);
+      }
+      renderAll();
+      setTimeout(() => { state.activeKeys.delete(midi); renderPiano(); }, 200);
+    }
+
+    // Native Android USB & BLE MIDI bridge hooks
+    window.onNativeMidiNote = (note, vel, isOn) => handleNoteEvent(note, isOn && vel > 0);
+    window.onNativeMidiStatus = (code, text) => {
+      const b = document.getElementById("midiStatusBanner");
+      b.textContent = text;
+      b.style.color = code.includes("connected") ? "var(--ok)" : "var(--gold-light)";
+      toast(text);
+    };
+
+    // Web MIDI fallback (desktop Chrome/Edge)
+    document.getElementById("btnBleMidi").onclick = async () => {
+      if (window.AndroidBridge && window.AndroidBridge.openBleMidiPicker) {
+        window.AndroidBridge.openBleMidiPicker();
+        return;
+      }
+      if (!navigator.requestMIDIAccess) return toast("請在柏羽鋼琴 APK 使用原生藍牙 MIDI 掃描");
+      const acc = await navigator.requestMIDIAccess();
+      const inputs = [...acc.inputs.values()];
+      toast(inputs.length ? "已連接：" + inputs.map(i=>i.name).join(", ") : "未偵測到 MIDI");
+      inputs.forEach(inp => inp.onmidimessage = ev => {
+        const cmd = ev.data[0] & 0xf0;
+        if (cmd === 0x90 && ev.data[2] > 0) handleNoteEvent(ev.data[1], true);
+        else if (cmd === 0x80 || (cmd === 0x90 && ev.data[2] === 0)) handleNoteEvent(ev.data[1], false);
+      });
+    };
+
+    // Microphone pitch detection (Autocorrelation)
+    function autoCorrelate(buf, sr) {
+      let rms = 0;
+      for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+      rms = Math.sqrt(rms / buf.length);
+      if (rms < 0.015) return -1;
+      let r1 = 0, r2 = buf.length - 1, thres = 0.2;
+      for (let i = 0; i < buf.length / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+      for (let i = 1; i < buf.length / 2; i++) if (Math.abs(buf[buf.length - i]) < thres) { r2 = buf.length - i; break; }
+      const sliced = buf.slice(r1, r2);
+      const c = new Array(sliced.length).fill(0);
+      for (let i = 0; i < sliced.length; i++) for (let j = 0; j < sliced.length - i; j++) c[i] += sliced[j] * sliced[j + i];
+      let d = 0; while (c[d] > c[d + 1]) d++;
+      let maxval = -1, maxpos = -1;
+      for (let i = d; i < sliced.length; i++) if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+      return maxpos > 0 ? sr / maxpos : -1;
+    }
+
+    document.getElementById("btnMicPitch").onclick = async (e) => {
+      if (state.micActive) {
+        state.micActive = false;
+        cancelAnimationFrame(state.micRaf);
+        e.target.textContent = "🎤 麥克風聽音: 關";
+        e.target.classList.remove("btn-ok");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.micCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = state.micCtx.createMediaStreamSource(stream);
+        const analyser = state.micCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        src.connect(analyser);
+        const buf = new Float32Array(analyser.fftSize);
+        state.micActive = true;
+        e.target.textContent = "🎤 麥克風聽音: 開";
+        e.target.classList.add("btn-ok");
+        const loop = () => {
+          if (!state.micActive) return;
+          analyser.getFloatTimeDomainData(buf);
+          const hz = autoCorrelate(buf, state.micCtx.sampleRate);
+          if (hz > 65 && hz < 2100) {
+            const midi = Math.round(69 + 12 * Math.log2(hz / 440));
+            document.getElementById("pitchText").textContent = `${hz.toFixed(1)} Hz · ${NOTE_NAMES[midi%12]}${Math.floor(midi/12)-1}`;
+            if (midi !== state.lastMicMidi) { state.lastMicMidi = midi; handleNoteEvent(midi, true); }
+          } else {
+            state.lastMicMidi = null;
+          }
+          state.micRaf = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch (err) { toast("麥克風權限被拒絕或不可用"); }
+    };
+
+    // Score & Waterfall render
+    function renderScore() {
+      const c = document.getElementById("scoreCanvas");
+      const stepW = 66, left = 84;
+      c.width = Math.max(960, left + state.steps.length * stepW + 40);
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0,0,c.width,c.height);
+      ctx.strokeStyle = "rgba(148,163,184,.35)";
+      [44, 146].forEach(top => { for (let i=0;i<5;i++){ ctx.beginPath(); ctx.moveTo(20,top+i*10); ctx.lineTo(c.width-16,top+i*10); ctx.stroke(); } });
+      ctx.fillStyle = "#f3d576"; ctx.font = "36px serif"; ctx.fillText("𝄞",26,78); ctx.fillText("𝄢",28,176);
+      state.steps.forEach((s, i) => {
+        const x = left + i * stepW;
+        if (i === state.idx) { ctx.fillStyle = "rgba(212,175,55,.18)"; ctx.fillRect(x-18,14,36,202); }
+        s.rh.forEach(raw => {
+          const m = raw + state.transpose;
+          const isCur = i === state.idx, done = isCur && state.satisfied.has(m);
+          ctx.fillStyle = done ? "#34d399" : (isCur ? "#38bdf8" : "#cbd5e1");
+          ctx.beginPath(); ctx.ellipse(x, 84-(m-60)*2.5, 6, 4.5, -.2, 0, Math.PI*2); ctx.fill();
+        });
+        s.lh.forEach(raw => {
+          const m = raw + state.transpose;
+          const isCur = i === state.idx, done = isCur && state.satisfied.has(m);
+          ctx.fillStyle = done ? "#34d399" : (isCur ? "#fb923c" : "#94a3b8");
+          ctx.beginPath(); ctx.ellipse(x, 166-(m-48)*2.5, 6, 4.5, -.2, 0, Math.PI*2); ctx.fill();
+        });
+      });
+      const wrap = document.getElementById("scoreWrap");
+      wrap.scrollTo({ left: Math.max(0, left + state.idx * stepW - wrap.clientWidth * 0.35), behavior:"smooth" });
+    }
+
+    function renderWaterfall() {
+      const wrap = document.getElementById("waterfallWrap");
+      wrap.style.display = state.waterfall ? "block" : "none";
+      if (!state.waterfall) return;
+      const c = document.getElementById("waterfallCanvas");
+      c.width = wrap.clientWidth - 20 || 960;
+      const ctx = c.getContext("2d"), h = c.height;
+      ctx.clearRect(0,0,c.width,h);
+      const minM=48, maxM=84, colW = c.width / (maxM - minM + 1);
+      for (let off=0; off<6; off++) {
+        const s = state.steps[(state.idx + off) % state.steps.length];
+        const y = h - (off + 1) * (h / 6) + 2;
+        s.rh.forEach(r => { const m=r+state.transpose; if(m>=minM&&m<=maxM){ ctx.fillStyle=off===0?"#38bdf8":"rgba(56,189,248,.45)"; ctx.fillRect((m-minM)*colW+1,y,Math.max(5,colW-2),(h/6)-4); }});
+        s.lh.forEach(r => { const m=r+state.transpose; if(m>=minM&&m<=maxM){ ctx.fillStyle=off===0?"#fb923c":"rgba(251,146,60,.45)"; ctx.fillRect((m-minM)*colW+1,y,Math.max(5,colW-2),(h/6)-4); }});
+      }
+    }
+
+    function renderPiano() {
+      const box = document.getElementById("piano"); box.innerHTML = "";
+      const t = targets(), whites = [];
+      for (let m=48;m<=84;m++) if (![1,3,6,8,10].includes(m%12)) whites.push(m);
+      whites.forEach(m => {
+        const d = document.createElement("div");
+        d.className = "wk" + (t.rh.includes(m)?" rh":t.lh.includes(m)?" lh":"") + (state.activeKeys.has(m)?" hit":state.errKeys.has(m)?" err":"");
+        d.textContent = m%12===0 ? NOTE_NAMES[m%12]+(Math.floor(m/12)-1) : "";
+        d.onmousedown = () => handleNoteEvent(m, true);
+        box.appendChild(d);
+      });
+    }
+
+    function renderAll() {
+      const t = targets();
+      document.getElementById("chordText").textContent = `${state.title} · ${detectChord(t.all)}`;
+      document.getElementById("progText").textContent = `${state.idx + 1} / ${state.steps.length}`;
+      const tot = state.hits + state.errors, acc = tot ? Math.round(state.hits/tot*100) : 100;
+      document.getElementById("statsText").textContent = `${acc}% · ${state.streak} · ${state.errors}`;
+      const badges = document.getElementById("targetBadges"); badges.innerHTML = "";
+      t.rh.forEach(m => badges.innerHTML += `<span class="note-tag rh">右 ${NOTE_NAMES[m%12]}${Math.floor(m/12)-1}</span>`);
+      t.lh.forEach(m => badges.innerHTML += `<span class="note-tag lh">左 ${NOTE_NAMES[m%12]}${Math.floor(m/12)-1}</span>`);
+      renderScore(); renderWaterfall(); renderPiano();
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab").forEach(btn => btn.onclick = () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + btn.dataset.v));
+      if (btn.dataset.v === "practice") renderAll();
+    });
+
+    // MIDI parser
+    function parseMidi(file) {
+      const r = new FileReader();
+      r.onload = e => {
+        const dv = new DataView(e.target.result);
+        if (String.fromCharCode(dv.getUint8(0),dv.getUint8(1),dv.getUint8(2),dv.getUint8(3)) !== "MThd") return toast("無效的 .mid 檔");
+        const tracks = dv.getUint16(10), tpq = dv.getUint16(12) & 0x7fff;
+        let p = 8 + dv.getUint32(4); const notes = [];
+        for (let t=0; t<tracks && p+8<=dv.byteLength; t++) {
+          const len = dv.getUint32(p+4), end = p+8+len; p+=8; let tick=0, run=0;
+          while (p<end) {
+            let d=0; while(true){ const b=dv.getUint8(p++); d=(d<<7)|(b&127); if(!(b&128)) break; }
+            tick+=d; let st=dv.getUint8(p); if(st<0x80) st=run; else { p++; if(st<0xf0) run=st; }
+            const ty=st&0xf0;
+            if(ty===0x90){ const n=dv.getUint8(p++), v=dv.getUint8(p++); if(v>0) notes.push({tick,n}); }
+            else if(ty===0x80||ty===0xa0||ty===0xb0||ty===0xe0) p+=2;
+            else if(ty===0xc0||ty===0xd0) p+=1;
+            else if(st===0xff){ p++; let ml=0; while(true){ const b=dv.getUint8(p++); ml=(ml<<7)|(b&127); if(!(b&128)) break; } p+=ml; }
+            else if(st===0xf0||st===0xf7){ let sl=0; while(true){ const b=dv.getUint8(p++); sl=(sl<<7)|(b&127); if(!(b&128)) break; } p+=sl; }
+          }
+          p=end;
+        }
+        const grid = Math.max(1, Math.round(tpq/4)), map = new Map();
+        for (const x of notes) {
+          const k = Math.round(x.tick/grid);
+          if (!map.has(k)) map.set(k, {rh:new Set(), lh:new Set()});
+          (x.n>=60 ? map.get(k).rh : map.get(k).lh).add(x.n);
+        }
+        state.steps = [...map.keys()].sort((a,b)=>a-b).slice(0,500).map(k => ({rh:[...map.get(k).rh], lh:[...map.get(k).lh]}));
+        state.title = file.name.replace(/\.(mid|midi)$/i,""); state.idx=0; state.satisfied.clear();
+        document.querySelector('[data-v="practice"]').click();
+        toast("已載入 MIDI：" + state.title);
+      };
+      r.readAsArrayBuffer(file);
+    }
+    document.getElementById("midiFileInput").onchange = e => e.target.files[0] && parseMidi(e.target.files[0]);
+    document.getElementById("omrMidiInput").onchange = e => e.target.files[0] && parseMidi(e.target.files[0]);
+    const omrDrop = document.getElementById("omrDrop");
+    omrDrop.ondragover = e => e.preventDefault();
+    omrDrop.ondrop = e => { e.preventDefault(); if (e.dataTransfer.files[0]) parseMidi(e.dataTransfer.files[0]); };
+
+    // Scan -> PDF
+    async function addPhotos(files) {
+      const mode = document.getElementById("scanFilter").value;
+      for (const f of files) {
+        const u = URL.createObjectURL(f), img = new Image();
+        img.src = u; await new Promise(r => img.onload = r);
+        const c = document.createElement("canvas"), sc = Math.min(1, 1200/img.width);
+        c.width = Math.round(img.width*sc); c.height = Math.round(img.height*sc);
+        const ctx = c.getContext("2d"); ctx.drawImage(img,0,0,c.width,c.height);
+        if (mode !== "raw") {
+          const d = ctx.getImageData(0,0,c.width,c.height), px = d.data;
+          for (let i=0;i<px.length;i+=4){ let g=.299*px[i]+.587*px[i+1]+.114*px[i+2]; if(mode==="contrast") g=Math.min(255,Math.max(0,(g-128)*1.45+128)); if(mode==="bw") g=g>155?255:0; px[i]=px[i+1]=px[i+2]=g; }
+          ctx.putImageData(d,0,0);
+        }
+        state.photos.push(c.toDataURL("image/jpeg",.86));
+        URL.revokeObjectURL(u);
+      }
+      const box = document.getElementById("photoList"); box.innerHTML = "";
+      state.photos.forEach((src,i) => box.innerHTML += `<div class="photo-card"><img src="${src}"/><div style="font-size:11px;color:var(--muted);">第 ${i+1} 頁</div></div>`);
+    }
+    document.getElementById("camInput").onchange = e => addPhotos(e.target.files);
+    document.getElementById("albumInput").onchange = e => addPhotos(e.target.files);
+
+    function buildPdf(imgs) {
+      const chunks=[], offsets=[0]; let off=0;
+      const push = s => { const b=new TextEncoder().encode(s); chunks.push(b); off+=b.length; };
+      const pushB = b => { chunks.push(b); off+=b.length; };
+      push("%PDF-1.4\n");
+      const pages=[]; let id=3;
+      const prep = imgs.map(u => {
+        const bin=atob(u.split(",")[1]), b=new Uint8Array(bin.length);
+        for(let i=0;i<bin.length;i++) b[i]=bin.charCodeAt(i);
+        const im=id++, co=id++, pg=id++; pages.push(pg); return {b,im,co,pg};
+      });
+      offsets.push(off); push("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n");
+      offsets.push(off); push(`2 0 obj << /Type /Pages /Kids [${pages.map(x=>x+" 0 R").join(" ")}] /Count ${pages.length} >> endobj\n`);
+      for (const p of prep) {
+        offsets.push(off); push(`${p.im} 0 obj << /Type /XObject /Subtype /Image /Width 1200 /Height 1697 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.b.length} >> stream\n`);
+        pushB(p.b); push("\nendstream endobj\n");
+        const st="q 595 0 0 842 0 0 cm /Im0 Do Q";
+        offsets.push(off); push(`${p.co} 0 obj << /Length ${st.length} >> stream\n${st}\nendstream endobj\n`);
+        offsets.push(off); push(`${p.pg} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${p.im} 0 R >> >> /Contents ${p.co} 0 R >> endobj\n`);
+      }
+      const xr=off; push(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
+      for(let i=1;i<offsets.length;i++) push(String(offsets[i]).padStart(10,"0")+" 00000 n \n");
+      push(`trailer << /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
+      return new Blob(chunks,{type:"application/pdf"});
+    }
+    document.getElementById("btnExportPdf").onclick = () => {
+      if (!state.photos.length) return toast("請先拍譜或選圖");
+      const url = URL.createObjectURL(buildPdf(state.photos));
+      document.getElementById("scanPdfFrame").src = url;
+      document.getElementById("pdfFrame").src = url;
+      const a = document.createElement("a"); a.href = url; a.download = "柏羽鋼琴-拍譜.pdf"; a.click();
+    };
+    document.getElementById("btnDemoMidi").onclick = () => {
+      const trk=[0,0x90,60,90,120,0x80,60,0,0,0x90,64,85,120,0x80,64,0,0,0x90,67,85,120,0x80,67,0,0,0xff,0x2f,0];
+      const hdr=[0x4d,0x54,0x68,0x64,0,0,0,6,0,0,0,1,1,0xe0,0x4d,0x54,0x72,0x6b,0,0,0,trk.length];
+      const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([new Uint8Array([...hdr,...trk])],{type:"audio/midi"})); a.download="柏羽鋼琴-測試.mid"; a.click();
+    };
+
+    // Controls
+    document.getElementById("songSelect").onchange = e => { const s=SONGS[e.target.value]; state.title=s.title; state.steps=JSON.parse(JSON.stringify(s.steps)); state.idx=0; state.satisfied.clear(); renderAll(); };
+    document.getElementById("handMode").onchange = e => { state.hand=e.target.value; state.satisfied.clear(); renderAll(); };
+    document.getElementById("transposeSel").onchange = e => { state.transpose=+e.target.value; state.satisfied.clear(); renderAll(); };
+    document.getElementById("bpmRange").oninput = e => { state.bpm=+e.target.value; document.getElementById("bpmText").textContent=state.bpm; };
+    document.getElementById("togSound").onclick = e => { e.target.classList.toggle("active"); state.sound=e.target.classList.contains("active"); };
+    document.getElementById("togWaterfall").onclick = e => { e.target.classList.toggle("active"); state.waterfall=e.target.classList.contains("active"); renderWaterfall(); };
+    document.getElementById("btnReset").onclick = () => { state.idx=0; state.hits=0; state.streak=0; state.errors=0; state.satisfied.clear(); renderAll(); };
+    document.getElementById("btnAbLoop").onclick = e => {
+      if (state.abStart===null){ state.abStart=state.idx; e.target.textContent=`🔁 A:#${state.abStart+1}`; e.target.classList.add("active"); }
+      else if (state.abEnd===null){ state.abEnd=Math.max(state.abStart,state.idx); e.target.textContent=`🔁 ${state.abStart+1}-${state.abEnd+1}`; }
+      else { state.abStart=null; state.abEnd=null; e.target.textContent="🔁 A-B: 關"; e.target.classList.remove("active"); }
+    };
+    document.getElementById("btnDemo").onclick = e => {
+      clearInterval(state.demoTimer);
+      if (e.target.dataset.on==="1"){ e.target.dataset.on="0"; e.target.textContent="▶ 示範"; return; }
+      e.target.dataset.on="1"; e.target.textContent="■ 停止";
+      const tick = () => { const s=state.steps[state.idx]; [...s.rh,...s.lh].forEach(m=>playTone(m+state.transpose)); renderAll(); advanceStep(); };
+      tick(); state.demoTimer = setInterval(tick, (60/state.bpm)*1000);
+    };
+    document.getElementById("btnPdfToggle").onclick = () => {
+      const aside=document.getElementById("pdfAside"), grid=document.getElementById("stageGrid");
+      const show = aside.style.display==="none"; aside.style.display=show?"block":"none"; grid.classList.toggle("with-pdf",show); renderWaterfall();
+    };
+    document.getElementById("pdfInput").onchange = e => e.target.files[0] && (document.getElementById("pdfFrame").src=URL.createObjectURL(e.target.files[0]));
+
+    // Library
+    let rankFilter="all";
+    function renderLib() {
+      const q=document.getElementById("libSearch").value.trim().toLowerCase();
+      const grid=document.getElementById("libGrid"); grid.innerHTML="";
+      CATALOG.filter(x => (rankFilter==="all"||x.tags.includes(rankFilter)) && (!q || (x.title+x.composer+x.era).toLowerCase().includes(q))).forEach(x => {
+        grid.innerHTML += `<div class="lib-card"><div><div style="font-size:11px;color:var(--gold);font-weight:700;">#${x.rank} · ${x.composer} · ${x.era} · ${x.diff}</div><div style="font-size:15px;font-weight:700;margin-top:4px;">${x.title}</div></div><div class="row"><button class="btn btn-gold" onclick="loadCatalog('${x.id}')">載入跟彈</button><a class="btn" href="${x.url}" target="_blank" rel="noopener">IMSLP ↗</a></div></div>`;
+      });
+    }
+    window.loadCatalog = id => { const s=SONGS[id]; if(!s) return; state.title=s.title; state.steps=JSON.parse(JSON.stringify(s.steps)); state.idx=0; state.satisfied.clear(); document.querySelector('[data-v="practice"]').click(); renderAll(); };
+    document.querySelectorAll("[data-rank]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-rank]").forEach(x=>x.classList.remove("active")); b.classList.add("active"); rankFilter=b.dataset.rank; renderLib(); });
+    document.getElementById("libSearch").oninput = renderLib;
+
+    renderLib();
+    renderAll();
+  </script>
+</body>
+</html>
